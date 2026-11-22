@@ -751,7 +751,7 @@ footer{
             <input type="number" id="logBuyIn" min="0" step="0.5" value="10" style="width:100px">
           </div>
         </div>
-        <p class="muted" style="margin:0">Tick everyone who played — they're all in for the buy-in above. Add <strong style="color:var(--ink-2);font-weight:600">rebuys</strong> for anyone who reloaded, and <strong style="color:var(--ink-2);font-weight:600">cash out</strong> is what they left the table with.</p>
+        <p class="muted" style="margin:0">Tick everyone who played — they're all in for the buy-in above. Add a <strong style="color:var(--ink-2);font-weight:600">rebuy</strong> for anyone who reloaded — whatever they actually put back in, to the nearest pound — and <strong style="color:var(--ink-2);font-weight:600">cash out</strong> is what they left the table with.</p>
       </div>
       <div class="scroll-x">
         <table class="entry-grid" id="entryGrid">
@@ -1729,7 +1729,7 @@ function renderProfile(slug) {
     histBody.append(el('tr', {}, [
       el('td', { text: fmtDate(h.date) }),
       el('td', { class: 'num', text: money(h.moneyIn) }),
-      el('td', { class: 'num', text: h.rebuys || '–' }),
+      el('td', { class: 'num', text: h.rebuys ? money(h.rebuys) : '–' }),
       el('td', { class: 'num', text: money(h.cashOut) }),
       el('td', { class: 'num ' + signClass(h.net), text: signed(h.net) }),
       el('td', { text: h.host || '–' })
@@ -1749,7 +1749,7 @@ function renderProfile(slug) {
         el('thead', {}, [el('tr', {}, [
           el('th', { text: 'Date' }),
           el('th', { class: 'num', text: 'In' }),
-          el('th', { class: 'num', text: 'Rebuys' }),
+          el('th', { class: 'num', text: 'Rebuy' }),
           el('th', { class: 'num', text: 'Out' }),
           el('th', { class: 'num', text: 'Net' }),
           el('th', { text: 'Host' })
@@ -1897,7 +1897,7 @@ function nightCard(n, byId, withActions) {
     body.append(el('tr', {}, [
       el('td', {}, [el('div', { class: 'who' }, [pl ? avatar(pl) : null, el('span', { text: pl ? pl.name : 'Unknown' })])]),
       el('td', { class: 'num', text: money(e.money_in) }),
-      el('td', { class: 'num', text: e.rebuys || '–' }),
+      el('td', { class: 'num', text: e.rebuys ? money(e.rebuys) : '–' }),
       el('td', { class: 'num', text: money(e.cash_out) }),
       el('td', { class: 'num ' + signClass(net), text: signed(net) })
     ]));
@@ -1932,7 +1932,7 @@ function nightCard(n, byId, withActions) {
         el('thead', {}, [el('tr', {}, [
           el('th', { text: 'Player' }),
           el('th', { class: 'num', text: 'In' }),
-          el('th', { class: 'num', text: 'Rebuys' }),
+          el('th', { class: 'num', text: 'Rebuy' }),
           el('th', { class: 'num', text: 'Out' }),
           el('th', { class: 'num', text: 'Net' })
         ])]),
@@ -2256,7 +2256,7 @@ function renderLogForm() {
   thead.append(el('tr', {}, [
     el('th', { text: 'Played' }),
     el('th', { text: 'Player' }),
-    el('th', { class: 'num', text: 'Rebuys' }),
+    el('th', { class: 'num', text: 'Rebuy £' }),
     el('th', { class: 'num', text: 'In' }),
     el('th', { class: 'num', text: 'Cash out' }),
     el('th', { class: 'num', text: 'Net' })
@@ -2272,17 +2272,18 @@ function renderLogForm() {
     const tr = el('tr', { class: 'off' });
 
     const chk = el('input', { type: 'checkbox', id: 'play-' + p.slug, 'aria-label': 'Did ' + p.name + ' play?' });
-    const inRb  = el('input', { type: 'number', min: '0', step: '1', value: '', placeholder: '0', class: 'small', id: 'rb-' + p.slug, 'aria-label': p.name + ' rebuys' });
+    const inRb  = el('input', { type: 'number', min: '0', step: '1', value: '', placeholder: '0', class: 'small', id: 'rb-' + p.slug, 'aria-label': p.name + ' rebuy amount in pounds' });
     const inOut = el('input', { type: 'number', min: '0', step: '0.5', value: '', placeholder: '0', id: 'out-' + p.slug, 'aria-label': p.name + ' cash out' });
     const inCell  = el('td', { class: 'num derived', text: '–' });
     const netCell = el('td', { class: 'num zero', text: '–' });
 
     function sync() {
       row.on = chk.checked;
+      // a rebuy is whatever they put back in, in whole pounds — not a count of
+      // full buy-ins, so a £5 reload on a £10 night is just 5
       row.rebuys = Math.max(0, Math.round(Number(inRb.value) || 0));
       row.cashOut = Number(inOut.value) || 0;
-      // everyone is in for the buy-in, plus the same again for each rebuy
-      row.moneyIn = row.on ? buyInValue() * (1 + row.rebuys) : 0;
+      row.moneyIn = row.on ? buyInValue() + row.rebuys : 0;
       tr.classList.toggle('off', !row.on);
       inCell.textContent = row.on ? money(row.moneyIn) : '–';
       const net = row.cashOut - row.moneyIn;
