@@ -392,6 +392,12 @@ td.num,th.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
   .chip-disc{width:36px}
 }
 
+.mode-pick{
+  font-size:clamp(26px,6vw,44px);font-weight:600;letter-spacing:-.01em;line-height:1.15;
+  color:var(--accent);min-height:1.15em;
+}
+.mode-pick.idle{color:var(--ink-3);font-size:17px;font-weight:500;letter-spacing:.02em}
+
 .pick-list{display:flex;flex-wrap:wrap;gap:7px}
 .pick{
   display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;
@@ -674,6 +680,12 @@ footer{
     <div class="panel">
       <div class="panel-body">
         <div class="table-stage" id="stage"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center">
+        <div class="mode-pick idle" id="modePick">Spin for a gamemode to play one hand of</div>
+        <button class="btn primary big" id="modeBtn">Spin the gamemode</button>
       </div>
     </div>
   </section>
@@ -2177,6 +2189,37 @@ function updateDrawNotice() {
   $('#pickCount').textContent = '— ' + picked + ' selected, ' + seats + ' seats';
 }
 
+/* House gamemodes, for one hand. Hard-coded: the lads agree these at the table,
+   not in the app. */
+const GAMEMODES = ['Bomb pot', 'Red river', 'Black river', 'Nuclear', 'Super sixes', 'Pirate poker'];
+let modeSpinning = false;
+
+function spinMode() {
+  if (modeSpinning) return;
+  const out = $('#modePick'), btn = $('#modeBtn');
+  const final = GAMEMODES[Math.floor(Math.random() * GAMEMODES.length)];
+  out.classList.remove('idle');
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    out.textContent = final;
+    return;
+  }
+  modeSpinning = true;
+  btn.disabled = true;
+  const start = performance.now(), DURATION = 1800;
+  (function tick() {
+    const t = Math.min(1, (performance.now() - start) / DURATION);
+    if (t >= 1) {
+      out.textContent = final;
+      modeSpinning = false;
+      btn.disabled = false;
+      return;
+    }
+    out.textContent = GAMEMODES[Math.floor(Math.random() * GAMEMODES.length)];
+    setTimeout(tick, 40 + 260 * t * t * t);   // the gap grows, so it slows to a stop
+  })();
+}
+
 function spinSeats() {
   if (state.draw.spinning) return;
   const pool = state.players.filter(p => state.draw.picked.has(p.id)).map(p => p.name);
@@ -2868,6 +2911,7 @@ function boot() {
   CHIPS.forEach(c => $('#chipOwn-' + c.key).addEventListener('input', () => { saveChipSet(); renderChips(); }));
 
   $('#spinBtn').addEventListener('click', spinSeats);
+  $('#modeBtn').addEventListener('click', spinMode);
   $('#clearDraw').addEventListener('click', () => {
     state.draw.seats = []; state.draw.dealer = -1; renderDrawTable();
   });
