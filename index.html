@@ -925,10 +925,24 @@ const api = {
     return h;
   },
   async req(path, opts = {}) {
-    const res = await fetch(CONFIG.supabaseUrl + '/rest/v1' + path, {
+    const send = token => fetch(CONFIG.supabaseUrl + '/rest/v1' + path, {
       ...opts,
-      headers: { ...this.headers(state.token), ...(opts.headers || {}) }
+      headers: { ...this.headers(token), ...(opts.headers || {}) }
     });
+    // An admin session only lasts an hour. Once it expires Supabase rejects every
+    // request carrying it, reads included, so a stale token used to break the whole
+    // page. Drop it and read on as a guest; writes still fail, but by then the Admin
+    // tab is offering the sign-in form again. `used` is captured per call because
+    // the three loading requests run together and only the first clears state.token.
+    const used = state.token;
+    let res = await send(used);
+    if (!res.ok && used && (res.status === 401 || res.status === 403)) {
+      if (state.token === used) {
+        state.token = null; state.adminEmail = null;
+        try { sessionStorage.removeItem('pokerleague.token'); } catch (e) {}
+      }
+      if (!opts.method || opts.method === 'GET') res = await send(null);
+    }
     const text = await res.text();
     if (!res.ok) throw new Error(text || ('Request failed (' + res.status + ')'));
     return text ? JSON.parse(text) : null;
